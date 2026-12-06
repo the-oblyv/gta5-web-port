@@ -7,45 +7,376 @@
 <link rel="manifest" href="/manifest.webmanifest">
 <meta name="theme-color" content="#8dc63f">
 <title>Grand Theft Auto</title>
+
 <style>
-	html, body { margin: 0; height: 100%; background: #000; color: #ccc; font: 12px monospace; overflow: hidden; }
-	#canvas { display: block; position: absolute; left: 0; top: 0; width: 100vw; height: 100vh; background: #000; }
-	/* title screen: the game's loading screen (LOADINGSCREEN_STARTUP) on its 1280x720 stage, scaled to the window; see the script below */
-	@font-face { font-family: 'Chalet'; src: url('/b/8b0b5899ed/title/chalet.woff') format('woff'); }
-	#loading { position: fixed; inset: 0; background: #000; overflow: hidden; transition: opacity .8s; z-index: 5; }
-	#loading.done { opacity: 0; pointer-events: none; }
-	#ls-stage { position: absolute; left: 0; top: 0; width: 1280px; height: 720px; transform-origin: 0 0; overflow: hidden; font: 12px Chalet, sans-serif; color: #fff; }
-	#ls-screens { position: absolute; inset: 0; }
-	.ls-screen { position: absolute; inset: 0; }
-	/* one camera per layer, so layers composite in display-list order like Scaleform (no depth test): 640 / tan(55 deg / 2) = 1229, Scaleform's default 3D camera
-	   at the stage centre (moved against the screen's slide, see the script) */
-	.ls-cam { position: absolute; inset: 0; perspective: 1229px; perspective-origin: 640px 360px; }
-	.ls-layer { position: absolute; left: 0; top: 0; transform-origin: 0 0; background-size: 100% 100%; }
-	#ls-logo { position: absolute; left: 95px; top: 492.5px; width: 186px; height: 186px; }
-	#ls-bars { position: absolute; right: 96px; top: 642px; display: flex; gap: 3px; }
-	.ls-bar { height: 24px; padding: 0 6px; display: flex; align-items: center; background: rgba(0, 0, 0, .706); border-radius: 2.4px; white-space: nowrap; }
-	#modes { gap: 8px; }
-	#modes button { display: flex; align-items: center; height: 24px; padding: 0; border: 0; background: none; color: #fff; font: 12px Chalet, sans-serif; cursor: pointer; }
-	#modes button:disabled { cursor: default; }
-	#modes button[hidden] { display: none; }
-	#modes.ask button:not(:disabled) .ls-key { animation: ls-ask 1.2s ease-in-out infinite; }
-	@keyframes ls-ask { 50% { opacity: .35; } }
-	.ls-key { margin-left: 4px; min-width: 12px; height: 15px; padding: 0 4px; line-height: 16px; border-radius: 2px; background: #fff; color: #000; font-size: 10px; text-transform: uppercase; }
-	.ls-spin { flex: none; width: 22px; height: 22px; margin-left: 2px; background: url('/b/8b0b5899ed/title/spinner.png') center / 24px 24px no-repeat; animation: ls-spin 2s steps(60) infinite; }
-	@keyframes ls-spin { from { transform: rotate(0deg) scaleX(-1); } to { transform: rotate(-360deg) scaleX(-1); } }
-	#label { text-shadow: .85px .85px 1px rgba(0, 0, 0, .45); }
-	#pct { margin-left: 15px; font-variant-numeric: tabular-nums; }
-	/* kept for now: the port's progress bar along the bottom edge, the newest log line centred above it and the data downloaded above that */
-	#ls-log { position: absolute; left: 8px; right: 8px; bottom: 6px; display: flex; flex-direction: column; align-items: center; font: 10px/1.35 Consolas, monospace; color: rgba(190, 190, 190, .75); text-shadow: 0 0 2px #000, 1px 1px 1px #000; white-space: pre; pointer-events: none; }
-	#console { max-width: 100%; overflow: hidden; text-overflow: ellipsis; }
-	#data { color: #6a9; }
-	#bar { position: absolute; left: 0; right: 0; bottom: 0; height: 3px; background: rgba(255, 255, 255, .08); }
-	#fill { height: 100%; width: 0; background: #7cc576; }
-	#hud { position: fixed; left: 8px; bottom: 8px; max-width: 60vw; white-space: pre-wrap; opacity: .8; pointer-events: none; }
-	#fps { position: fixed; left: 8px; top: 6px; display: none; color: #0f0; font: bold 18px/1.2 Consolas, monospace; font-variant-numeric: tabular-nums; text-shadow: 1px 1px 2px #000, 0 0 3px #000; pointer-events: none; z-index: 10; }
-        /* Fullscreen: a small button top-right (F11 does the same); the label follows the state. */
-        #fs { position: fixed; right: 10px; top: 8px; z-index: 6; padding: 5px 11px; border: 1px solid rgba(255, 255, 255, .35); border-radius: 3px; background: rgba(0, 0, 0, .5); color: #fff; font: 12px Chalet, sans-serif; letter-spacing: .4px; cursor: pointer; }
-        #fs:hover { background: rgba(0, 0, 0, .85); border-color: #fff; }
+@font-face {
+	font-family: 'Chalet';
+	src: url('/b/8b0b5899ed/title/chalet.woff') format('woff');
+}
+
+:root {
+	--gta-green: #8dc63f;
+	--gta-green-soft: #b0df6b;
+	--panel: rgba(8, 10, 9, .86);
+	--panel-border: rgba(255, 255, 255, .16);
+	--text: #f4f4f0;
+	--muted: #a5a69f;
+}
+
+* {
+	box-sizing: border-box;
+}
+
+html, body {
+	margin: 0;
+	width: 100%;
+	height: 100%;
+	background: #000;
+	color: var(--text);
+	font: 12px monospace;
+	overflow: hidden;
+}
+
+body {
+	user-select: none;
+	-webkit-user-select: none;
+}
+
+#canvas {
+	display: block;
+	position: absolute;
+	left: 0;
+	top: 0;
+	width: 100vw;
+	height: 100vh;
+	background: #000;
+	outline: none;
+}
+
+#loading {
+	position: fixed;
+	inset: 0;
+	background: #000;
+	overflow: hidden;
+	transition: opacity .8s ease;
+	z-index: 5;
+}
+
+#loading.done {
+	opacity: 0;
+	pointer-events: none;
+}
+
+#ls-stage {
+	position: absolute;
+	left: 0;
+	top: 0;
+	width: 1280px;
+	height: 720px;
+	transform-origin: 0 0;
+	overflow: hidden;
+	font: 12px Chalet, sans-serif;
+	color: #fff;
+}
+
+#ls-screens {
+	position: absolute;
+	inset: 0;
+}
+
+.ls-screen {
+	position: absolute;
+	inset: 0;
+}
+
+.ls-cam {
+	position: absolute;
+	inset: 0;
+	perspective: 1229px;
+	perspective-origin: 640px 360px;
+}
+
+.ls-layer {
+	position: absolute;
+	left: 0;
+	top: 0;
+	transform-origin: 0 0;
+	background-size: 100% 100%;
+}
+
+#ls-logo {
+	position: absolute;
+	left: 95px;
+	top: 492.5px;
+	width: 186px;
+	height: 186px;
+	object-fit: contain;
+	filter: drop-shadow(0 5px 12px rgba(0, 0, 0, .55));
+}
+
+#ls-bars {
+	position: absolute;
+	right: 96px;
+	top: 642px;
+	display: flex;
+	gap: 6px;
+	align-items: center;
+}
+
+.ls-bar {
+	height: 30px;
+	padding: 0 10px;
+	display: flex;
+	align-items: center;
+	background: var(--panel);
+	border: 1px solid var(--panel-border);
+	border-radius: 3px;
+	box-shadow: 0 3px 14px rgba(0, 0, 0, .3);
+	backdrop-filter: blur(8px);
+	-webkit-backdrop-filter: blur(8px);
+	white-space: nowrap;
+}
+
+#modes {
+	gap: 10px;
+}
+
+#modes button {
+	display: flex;
+	align-items: center;
+	height: 28px;
+	padding: 0;
+	border: 0;
+	background: none;
+	color: var(--text);
+	font: 12px Chalet, sans-serif;
+	cursor: pointer;
+	transition: color .15s ease, opacity .15s ease;
+}
+
+#modes button:not(:disabled):hover {
+	color: var(--gta-green-soft);
+}
+
+#modes button:disabled {
+	cursor: default;
+}
+
+#modes button[hidden] {
+	display: none;
+}
+
+#modes button.chosen {
+	color: var(--gta-green-soft);
+}
+
+#modes.ask button:not(:disabled) .ls-key {
+	animation: ls-ask 1.2s ease-in-out infinite;
+}
+
+@keyframes ls-ask {
+	50% {
+		opacity: .35;
+	}
+}
+
+.ls-key {
+	margin-left: 6px;
+	min-width: 17px;
+	height: 17px;
+	padding: 0 5px;
+	display: inline-flex;
+	align-items: center;
+	justify-content: center;
+	line-height: 1;
+	border: 1px solid rgba(255, 255, 255, .8);
+	border-radius: 2px;
+	background: #f1f1ed;
+	color: #151713;
+	font: bold 10px Chalet, sans-serif;
+	text-transform: uppercase;
+	box-shadow: 0 1px 3px rgba(0, 0, 0, .4);
+}
+
+.ls-spin {
+	flex: none;
+	width: 22px;
+	height: 22px;
+	margin-left: 5px;
+	background: url('/b/8b0b5899ed/title/spinner.png') center / 24px 24px no-repeat;
+	animation: ls-spin 2s steps(60) infinite;
+}
+
+@keyframes ls-spin {
+	from {
+		transform: rotate(0deg) scaleX(-1);
+	}
+	to {
+		transform: rotate(-360deg) scaleX(-1);
+	}
+}
+
+#label {
+	color: #e9e9e3;
+	text-shadow: 0 1px 3px rgba(0, 0, 0, .9);
+}
+
+#pct {
+	min-width: 35px;
+	margin-left: 15px;
+	color: var(--gta-green-soft);
+	font-variant-numeric: tabular-nums;
+	text-align: right;
+}
+
+#ls-log {
+	position: absolute;
+	left: 8px;
+	right: 8px;
+	bottom: 10px;
+	display: flex;
+	flex-direction: column;
+	align-items: center;
+	font: 10px/1.4 Consolas, monospace;
+	color: rgba(220, 220, 210, .72);
+	text-shadow: 0 1px 3px #000, 0 0 5px #000;
+	white-space: pre;
+	pointer-events: none;
+}
+
+#console {
+	max-width: 100%;
+	overflow: hidden;
+	text-overflow: ellipsis;
+}
+
+#data {
+	color: #a4c77b;
+}
+
+#bar {
+	position: absolute;
+	left: 0;
+	right: 0;
+	bottom: 0;
+	height: 3px;
+	background: rgba(255, 255, 255, .12);
+}
+
+#fill {
+	height: 100%;
+	width: 0;
+	background: var(--gta-green);
+	box-shadow: 0 0 9px rgba(141, 198, 63, .65);
+	transition: width .12s linear;
+}
+
+#hud {
+	position: fixed;
+	left: 12px;
+	bottom: 12px;
+	max-width: min(60vw, 620px);
+	padding: 9px 12px;
+	border: 1px solid rgba(255, 255, 255, .14);
+	border-left: 2px solid var(--gta-green);
+	border-radius: 3px;
+	background: rgba(5, 7, 6, .84);
+	color: #e6e8df;
+	font: 11px/1.5 Consolas, monospace;
+	white-space: pre-wrap;
+	opacity: .94;
+	box-shadow: 0 4px 18px rgba(0, 0, 0, .35);
+	backdrop-filter: blur(8px);
+	-webkit-backdrop-filter: blur(8px);
+	pointer-events: none;
+}
+
+#fps {
+	position: fixed;
+	left: 12px;
+	top: 12px;
+	display: none;
+	padding: 6px 10px;
+	border: 1px solid rgba(141, 198, 63, .35);
+	border-radius: 3px;
+	background: rgba(5, 7, 6, .82);
+	color: var(--gta-green-soft);
+	font: bold 14px/1.2 Consolas, monospace;
+	font-variant-numeric: tabular-nums;
+	text-shadow: 0 1px 3px #000;
+	box-shadow: 0 3px 12px rgba(0, 0, 0, .35);
+	pointer-events: none;
+	z-index: 10;
+}
+
+#fs {
+	position: fixed;
+	right: 12px;
+	top: 12px;
+	z-index: 6;
+	min-height: 34px;
+	padding: 0 13px;
+	border: 1px solid rgba(255, 255, 255, .22);
+	border-radius: 3px;
+	background: rgba(8, 10, 9, .78);
+	color: #f2f2ed;
+	font: 12px Chalet, sans-serif;
+	letter-spacing: .5px;
+	cursor: pointer;
+	box-shadow: 0 3px 12px rgba(0, 0, 0, .3);
+	backdrop-filter: blur(8px);
+	-webkit-backdrop-filter: blur(8px);
+	transition: background .16s ease, border-color .16s ease, color .16s ease;
+}
+
+#fs:hover {
+	background: rgba(141, 198, 63, .16);
+	border-color: var(--gta-green);
+	color: var(--gta-green-soft);
+}
+
+#fs:active {
+	background: rgba(141, 198, 63, .28);
+}
+
+#fs:focus-visible,
+#modes button:focus-visible {
+	outline: 2px solid var(--gta-green);
+	outline-offset: 3px;
+}
+
+@media (max-width: 600px) {
+	#fs {
+		right: 8px;
+		top: 8px;
+		min-height: 32px;
+		padding: 0 10px;
+	}
+
+	#hud {
+		left: 8px;
+		bottom: 8px;
+		max-width: calc(100vw - 16px);
+		font-size: 10px;
+	}
+
+	#fps {
+		left: 8px;
+		top: 8px;
+		font-size: 12px;
+	}
+}
+
+@media (prefers-reduced-motion: reduce) {
+	#modes.ask button:not(:disabled) .ls-key {
+		animation: none;
+	}
+
+	#fs,
+	#modes button {
+		transition: none;
+	}
+}
 </style>
 </head>
 <body>
